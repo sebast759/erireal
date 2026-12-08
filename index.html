@@ -1615,7 +1615,7 @@
 <!-- ═══ Masthead ═══ -->
 <header class="masthead">
   <div class="mast-side">
-    <span class="mast-eyebrow">Updated Dec 07, 2026, 19:45</span>
+    <span class="mast-eyebrow">Updated Dec 08, 2026, 18:02</span>
     <span class="mast-note">403 properties for sale</span>
   </div>
   <div class="mast-centre">
@@ -2420,7 +2420,7 @@
       </dl>
     </div>
 
-    <section id="contact" class="contact-block"><h3>Get in touch</h3><p>A question, a correction, a listing that looks wrong, or just the Ericeira market to talk about, write to me.</p><form class="contact-form" id="contact-form" action="https://formsubmit.co/ajax/smaillard75@gmail.com" method="POST"><div class="cf-row"><label>Name<input type="text" name="name" autocomplete="name"></label><label>Email<input type="email" name="email" required autocomplete="email"></label></div><label>Message<textarea name="message" rows="5" required></textarea></label><input type="hidden" name="_subject" value="Erireal: message from the website"><input type="hidden" name="_captcha" value="false"><input type="text" name="_honey" class="cf-honey" tabindex="-1" autocomplete="off" aria-hidden="true"><div class="cf-send"><button type="submit">Send message</button><span class="cf-status" role="status"></span></div><p class="cf-note">I read everything and answer when I can. You can also write to <a class="mail-link" data-show-addr="1" href="#">me</a>.</p></form></section>
+    <section id="contact" class="contact-block"><h3>Get in touch</h3><p>A question, a correction, a listing that looks wrong, or just the Ericeira market to talk about, write to me.</p><form class="contact-form" id="contact-form" action="https://formsubmit.co/ajax/contact@erireal.com" method="POST"><div class="cf-row"><label>Name<input type="text" name="name" autocomplete="name"></label><label>Email<input type="email" name="email" required autocomplete="email"></label></div><label>Message<textarea name="message" rows="5" required></textarea></label><input type="hidden" name="_subject" value="Erireal: message from the website"><input type="hidden" name="_captcha" value="false"><input type="text" name="_honey" class="cf-honey" tabindex="-1" autocomplete="off" aria-hidden="true"><div class="cf-send"><button type="submit">Send message</button><span class="cf-status" role="status"></span></div><p class="cf-note">I read everything and answer when I can. You can also write to <a class="mail-link" data-show-addr="1" href="#">me</a>.</p></form></section>
   </div>
 
 </div>
@@ -2795,8 +2795,8 @@
   // ── Contact ──
   // The address is assembled here rather than written in the page, so the
   // usual address harvesters do not pick it up from the HTML.
-  const CONTACT_MAIL = "smaillard75@gmail.com";
-  const CONTACT_ENDPOINT = "https://formsubmit.co/ajax/smaillard75@gmail.com";
+  const CONTACT_MAIL = "contact@erireal.com";
+  const CONTACT_ENDPOINT = "https://formsubmit.co/ajax/contact@erireal.com";
   document.querySelectorAll('a.mail-link').forEach(a => {
     a.href = 'mailto:' + CONTACT_MAIL;
     if (a.dataset.showAddr) a.textContent = CONTACT_MAIL;
@@ -2816,18 +2816,21 @@
   if (cForm) {
     const cStatus = cForm.querySelector('.cf-status');
     const cBtn = cForm.querySelector('button');
+    // Hand the message to the visitor's mail app with everything filled in.
+    const openMailApp = () => {
+      const f = new FormData(cForm);
+      const body = 'From: ' + (f.get('name') || '') + ' <' + (f.get('email') || '') + '>'
+                 + String.fromCharCode(10, 10) + (f.get('message') || '');
+      window.location.href = 'mailto:' + CONTACT_MAIL
+        + '?subject=' + encodeURIComponent('Erireal: message from the website')
+        + '&body=' + encodeURIComponent(body);
+    };
     cForm.addEventListener('submit', async (e) => {
       if (cForm.querySelector('[name=_honey]').value) { e.preventDefault(); return; }
-      // No relay configured: a static host cannot receive the message itself,
-      // so hand it to the visitor's mail app with everything filled in.
+      // No relay configured: a static host cannot receive the message itself.
       if (!CONTACT_ENDPOINT) {
         e.preventDefault();
-        const f = new FormData(cForm);
-        const body = 'From: ' + (f.get('name') || '') + ' <' + (f.get('email') || '') + '>'
-                   + String.fromCharCode(10, 10) + (f.get('message') || '');
-        window.location.href = 'mailto:' + CONTACT_MAIL
-          + '?subject=' + encodeURIComponent('Erireal: message from the website')
-          + '&body=' + encodeURIComponent(body);
+        openMailApp();
         cStatus.textContent = 'Opening your email app…';
         return;
       }
@@ -2835,9 +2838,19 @@
       cBtn.disabled = true;
       cStatus.textContent = 'Sending…';
       try {
-        const r = await fetch(CONTACT_ENDPOINT, {
-          method: 'POST', body: new FormData(cForm), headers: {'Accept': 'application/json'}
-        });
+        let r;
+        try {
+          r = await fetch(CONTACT_ENDPOINT, {
+            method: 'POST', body: new FormData(cForm), headers: {'Accept': 'application/json'}
+          });
+        } catch (netErr) {
+          // The relay is unreachable (down or blocked): do not lose the message.
+          openMailApp();
+          cStatus.textContent = 'The form service is unavailable: opening your email app instead. '
+                              + 'Or write to ' + CONTACT_MAIL + '.';
+          cBtn.disabled = false;
+          return;
+        }
         let j = null;
         try { j = await r.json(); } catch (err) {}
         if (!r.ok || (j && j.success === 'false')) {
